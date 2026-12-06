@@ -15,9 +15,9 @@ def calendar_features(index_utc):
     return pd.DataFrame(
         {
             "hour_local": local.hour,
-            "day_of_week": local.dayofweek,
+            "day_of_week": local.day_of_week,
             "month": local.month,
-            "is_weekend": local.dayofweek >= 5,
+            "is_weekend": local.day_of_week >= 5,
             "is_bank_holiday": [d in bank_holidays for d in local.date],
         },
         index=index_utc,

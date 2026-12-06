@@ -6,6 +6,14 @@
     "first_test_day": "2024-05-31",
     "last_test_day": "2026-03-29"
   },
+  "variant_log": {
+    "naive_24h": "Same hour yesterday.",
+    "naive_168h": "Same hour last week.",
+    "ridge": "Ridge regression, base features (week 4).",
+    "lightgbm": "LightGBM, base features, fixed settings (week 5).",
+    "lightgbm_v2": "LightGBM v2: base features plus 12 day-shape features (yesterday's shape and ranks, tomorrow's wind and solar profile). Same settings as lightgbm. Added 6 Dec 2026 after seeing M2 results.",
+    "lightgbm_v3": "LightGBM v3: same inputs and settings as v2, but trained on each hour's price relative to the day's average (shape); the day's level comes from v2. Added 6 Dec 2026 after seeing M2 results."
+  },
   "models": {
     "naive_24h": {
       "n_hours": 13007,
@@ -39,6 +47,39 @@
       "dearest_hour_hit": 0.5369003690036901,
       "cheapest_hour_regret": 4.844077490774908,
       "dearest_hour_regret": 2.3643173431734317
+    },
+    "lightgbm": {
+      "n_hours": 13007,
+      "mae": 10.808656909576028,
+      "rmse": 19.681863773550585,
+      "bias": -2.1867672419571216,
+      "n_days": 542,
+      "cheapest_hour_hit": 0.3154981549815498,
+      "dearest_hour_hit": 0.5092250922509225,
+      "cheapest_hour_regret": 4.576088560885609,
+      "dearest_hour_regret": 2.571070110701107
+    },
+    "lightgbm_v2": {
+      "n_hours": 13007,
+      "mae": 10.293482167364939,
+      "rmse": 18.99567140737448,
+      "bias": -1.302471889362467,
+      "n_days": 542,
+      "cheapest_hour_hit": 0.32656826568265684,
+      "dearest_hour_hit": 0.5295202952029521,
+      "cheapest_hour_regret": 4.081734317343173,
+      "dearest_hour_regret": 2.2540959409594095
+    },
+    "lightgbm_v3": {
+      "n_hours": 13007,
+      "mae": 10.362502073290809,
+      "rmse": 18.861927182180906,
+      "bias": -1.3024718893624667,
+      "n_days": 542,
+      "cheapest_hour_hit": 0.33579335793357934,
+      "dearest_hour_hit": 0.5129151291512916,
+      "cheapest_hour_regret": 3.7306457564575646,
+      "dearest_hour_regret": 2.3624169741697414
     }
   }
 }

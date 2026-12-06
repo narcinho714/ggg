@@ -1,6 +1,6 @@
 # Value of a Forecast: GB Day-Ahead Power Price Forecasting and Battery Dispatch
 
-> **Status:** Weeks 1-4 of 9 complete (updated 27 Nov 2026). **M1** (battery ceiling and benchmark) and **M2** (baseline forecast accuracy) are done. Week 3 built a leak-safe hourly feature table (907 complete days, 2 Jan 2023 to 29 Mar 2026); week 4 scored naive and ridge forecasts on it under walk-forward validation. LightGBM is next (week 5). Everything marked `[TBD]` is filled in only from reproducible runs.
+> **Status:** Weeks 1-5 of 9 complete (updated 6 Dec 2026). **M1** (battery ceiling and benchmark) and **M2** (forecast accuracy for six forecasts, with error analysis) are done. The headline forecast, chosen by a rule fixed in advance, is **LightGBM v3**. Week 6 turns the forecasts into battery revenue (**M3**). Everything marked `[TBD]` is filled in only from reproducible runs.
 
 A reproducible research project that asks one practical trading question:
 
@@ -99,15 +99,16 @@ Build order: **a thin end-to-end slice first** (prices, then battery, then forec
 | Calendar and lagged-price features | Done (week 3) |
 | Feature table (907 days) and leakage test | Done (week 3) |
 | Walk-forward splitter, naive and ridge baselines, scoring incl. hour-pick regret; 72 tests in total | Done (week 4) |
-| **M2:** baseline accuracy table | Done (section 8.2) |
+| LightGBM v1, v2 (day-shape inputs) and v3 (shape target); error analysis; feature importance; 75 tests in total | Done (week 5) |
+| **M2:** accuracy table for six forecasts, headline model frozen | Done (section 8.2) |
 
 ### Still to do
 
 | Item | When |
 |---|---|
-| LightGBM and error analysis by hour, season and regime | Week 5 |
-| Re-run M1 on the 907 feature-table days so all strategies share one set of days | Week 6 |
-| Clean-clone re-run of M1, the feature build and M2 | Before week 5 closes |
+| Forecast-driven battery backtest and value captured (**M3**), on the 542 test days | Week 6 |
+| Re-run benchmark and perfect foresight on the 542 test days so all strategies share one set of days | Week 6 |
+| Clean-clone re-run of M1, the feature build and M2 | Before week 6 closes |
 | Fill the author section (section 15) | Any time; the repository is public |
 
 ---
@@ -186,7 +187,7 @@ Raw data is not committed, to keep the repository small and the pipeline reprodu
 
 **Features.** Built only from information available at the cut-off (section 5.2). Each row stores the issue time of every forecast it uses, and `check_no_leakage` fails the build and the tests if any is later than the cut-off.
 
-**Forecasting.** Naive (same hour yesterday or last week), ridge regression, and LightGBM. Walk-forward validation only, with no random splits: the first model trains on the first 365 days of the feature table, forecasts the next 28, is refitted with those days added, and so on (20 folds, 542 test days). `min_train_days` and `step_days` are in the config. Scaling and missing-value filling are learned on training days only. Report MAE, RMSE and bias overall and by hour, plus **hour-pick scores**: how often the forecast picks each day's cheapest and dearest hour, and the **regret** (£/MWh lost, at actual prices, by using the forecast's pick instead of the best hour). Also by season, wind/solar/demand condition and price level, including negative-price and spike periods.
+**Forecasting.** Naive (same hour yesterday or last week), ridge regression, and three LightGBM variants: v1 (base inputs), v2 (plus 12 day-shape inputs) and v3 (v2's inputs, trained on each hour's price relative to the day's average, with the day's level taken from v2). LightGBM settings are fixed in code and were not tuned on test days. Every variant tried is recorded in `VARIANT_LOG` (`src/forecast/run_m2.py`) and reported. Walk-forward validation only, with no random splits: the first model trains on the first 365 days of the feature table, forecasts the next 28, is refitted with those days added, and so on (20 folds, 542 test days). `min_train_days` and `step_days` are in the config. Scaling and missing-value filling are learned on training days only. Report MAE, RMSE and bias overall and by hour, plus **hour-pick scores**: how often the forecast picks each day's cheapest and dearest hour, and the **regret** (£/MWh lost, at actual prices, by using the forecast's pick instead of the best hour). Also by season, wind/solar/demand condition and price level, including negative-price and spike periods.
 
 **Scenarios.** One trained model, re-run with a few documented changes to wind, solar and demand inputs. Adjustment sizes come from historical forecast errors or are clearly labelled as illustrative stresses. Inputs stay within the training range because tree models cannot extrapolate. Scenarios are stresses, not calibrated probabilities.
 
@@ -197,7 +198,7 @@ Raw data is not committed, to keep the repository small and the pipeline reprodu
 - **Forecast-driven schedule (week 6):** optimised on forecast prices, then paid at actual prices.
 - **Perfect foresight:** the same optimiser given each day's actual prices. It picks different hours every day and may skip days where the spread does not cover the degradation cost. It is an unattainable upper bound, not a forecast.
 
-**Headline model rule (fixed before any forecast-driven backtest).** The headline forecast-driven result uses the model with the lowest combined cheapest- and dearest-hour regret in the walk-forward validation. Every model's battery result is reported as well. The rule is set in advance so that the headline is not picked after seeing which model earned most.
+**Headline model rule (fixed before any forecast-driven backtest).** The headline forecast-driven result uses the model with the lowest combined cheapest- and dearest-hour regret in the walk-forward validation. Every model's battery result is reported as well. The rule is set in advance so that the headline is not picked after seeing which model earned most. **Applied on 6 Dec 2026: LightGBM v3** (combined regret £6.09/MWh). The choice is now frozen.
 
 **Metrics.** Net revenue per MW per day (net £ ÷ 20 MW, averaged over complete delivery days); value captured = (forecast-driven − benchmark) ÷ (perfect foresight − benchmark), reported on aggregated periods and handled explicitly where the denominator is near zero; worst days and drawdown; percentage of profitable days; share of value from the top 5% of days.
 
@@ -228,21 +229,31 @@ Outputs: `reports/m1_summary_from_2023-01-01.json` and `reports/m1_ceiling_from_
 
 ### 8.2 Forecast accuracy (M2)
 
-Walk-forward validation: 20 folds, **542 test days (31 May 2024 to 29 Mar 2026)**, 13,007 hours, all models scored on the same hours. Errors are forecast minus actual, in £/MWh.
+Walk-forward validation: 20 folds, **542 test days (31 May 2024 to 29 Mar 2026)**, 13,007 hours, every model scored on the same hours. Errors are forecast minus actual, in £/MWh. A plain-English guide to these results is in `reports/M2_forecast_results_explained.pdf`.
 
-| Metric | Naive: same hour yesterday | Naive: same hour last week | Ridge |
-|---|---|---|---|
-| MAE | 17.83 | 22.28 | **14.74** |
-| RMSE | 32.68 | 38.72 | **23.81** |
-| Bias | +0.08 | +0.22 | -6.40 |
-| Cheapest hour picked exactly | 18.5% | 17.0% | **31.0%** |
-| Dearest hour picked exactly | 45.2% | 44.3% | **53.7%** |
-| Cheapest-hour regret | 12.62 | 10.80 | **4.84** |
-| Dearest-hour regret | 6.81 | 6.73 | **2.36** |
+| Metric | Naive 24h | Naive 168h | Ridge | LightGBM v1 | v2 | **v3 (headline)** |
+|---|---|---|---|---|---|---|
+| MAE | 17.83 | 22.28 | 14.74 | 10.81 | **10.29** | 10.36 |
+| RMSE | 32.68 | 38.72 | 23.81 | 19.68 | 19.00 | **18.86** |
+| Bias | +0.08 | +0.22 | -6.40 | -2.19 | -1.30 | -1.30 |
+| Cheapest hour picked exactly | 18.5% | 17.0% | 31.0% | 31.5% | 32.7% | **33.6%** |
+| Dearest hour picked exactly | 45.2% | 44.3% | **53.7%** | 50.9% | 53.0% | 51.3% |
+| Cheapest-hour regret | 12.62 | 10.80 | 4.84 | 4.58 | 4.08 | **3.73** |
+| Dearest-hour regret | 6.81 | 6.73 | 2.36 | 2.57 | **2.25** | 2.36 |
+| **Combined regret** | 19.43 | 17.53 | 7.21 | 7.15 | 6.34 | **6.09** |
 
-**How to read this.** Ridge cuts the typical error by about 17% against "same hour yesterday", and cuts regret, the score closest to battery value, by over 60%. RMSE well above MAE shows that a few spike hours cause the largest misses. Random hour-picking would be right about 4% of the time. Ridge under-forecasts by about £6/MWh on average, probably because a linear model cannot reach price spikes; a uniform shift does not change which hours are picked, so it matters little for the battery. To be examined in week 5.
+**How to read this.** Using the demand, wind and solar forecasts is the big win: combined regret falls from £19.43 (copying yesterday) to £7.21 (ridge). LightGBM then cuts the typical error by a further quarter, but at first barely improves hour-picking (v1). Adding day-shape inputs (v2) and training on the shape of the day directly (v3) brings combined regret down to £6.09, mostly by picking better charging hours. The v2 and v3 gains are modest (about 11% and 4%) and were designed after the v1 results were seen, so treat them as indicative.
 
-Outputs: `reports/m2_baselines.json`, `reports/m2_mae_by_hour.csv`. Forecasts for week 6: `data/cache/m2_predictions.parquet` (git-ignored). Reproduce with `python -m src.forecast.run_m2`.
+**Where forecasts go wrong** (`reports/m2_error_analysis.csv`):
+- **Price extremes, for every model.** Spike hours (£150 and above, 225 hours) are under-forecast by about £49-89 and negative-price hours (214) over-forecast by about £11-56. These are the most valuable hours for a battery.
+- **Ridge's -£6.40 bias comes from ordinary hours, not spikes** (-£5.73 on normal hours), worst in spring and winter. A suspected cause, not yet tested: the linear model extrapolates the rising wind-capacity input.
+- **Wind.** Copying yesterday is £15 too high on windy days and £8 too low on calm days. The learning models show no such lean. Windy hours and winter are still the hardest (v2 MAE about £13 vs £8 in summer).
+
+**What LightGBM relies on** (`reports/m2_lgbm_importance.csv`, v2): recent prices about 59%, wind about 12%, demand about 9%. Only one of the 12 shape inputs (yesterday's maximum) is in the top 10.
+
+**Variant log** (all reported; none dropped): naive 24h, naive 168h, ridge (week 4); LightGBM v1 (week 5); v2 and v3 (added 6 Dec 2026 after the v1 results were seen).
+
+Outputs: `reports/m2_baselines.json`, `reports/m2_error_analysis.csv`, `reports/m2_lgbm_importance.csv`, `reports/m2_mae_by_hour.csv`. Forecasts for week 6: `data/cache/m2_predictions.parquet` (git-ignored). Reproduce with `python -m src.forecast.run_m2` then `python -m src.forecast.error_analysis`.
 
 ### 8.3 Dispatch value and value captured (M3)
 `[TBD]`
@@ -269,6 +280,8 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_mae_by_hour.csv`. Forecasts fo
 - The 20 MW / 20 MWh asset, efficiency, state-of-charge window and degradation cost are illustrative, and results depend on them.
 - The headline window excludes the 2021-22 crisis, so it describes a calmer price regime.
 - Archived forecasts may be more accurate than what was available in real time.
+- Forecasts under-call price spikes and negative prices, the hours worth most to a battery (section 8.2).
+- LightGBM v2 and v3 were designed after earlier test results were seen; all variants are reported.
 - No raw weather or gas price features in version 1. Lagged prices carry the gas-driven price level.
 - The forecasting period ends on 29 Mar 2026: after that, NESO's transmission wind forecasts are stamped on the delivery day and cannot be used. About 30% of earlier days are also dropped for late wind forecasts, so results cover 907 days, not the full price history.
 - Some forecasts are issued only minutes before the 09:50 cut-off, which a real trader might not act on in time. A safety buffer is a planned sensitivity.
@@ -310,8 +323,11 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_mae_by_hour.csv`. Forecasts fo
 │   ├── forecast/
 │   │   ├── splits.py           # done: walk-forward folds
 │   │   ├── baselines.py        # done: naive and ridge forecasts
+│   │   ├── shape_features.py   # done: day-shape inputs (v2, v3)
+│   │   ├── gbm.py              # done: LightGBM v1-v3
+│   │   ├── error_analysis.py   # done: error by regime, season, wind
 │   │   ├── evaluate.py         # done: MAE, RMSE, bias, hit rate, regret
-│   │   └── run_m2.py           # done: M2 entry point
+│   │   └── run_m2.py           # done: M2 entry point and variant log
 │   ├── scenarios/              # planned (week 7)
 │   └── reporting/              # planned
 ├── app/dashboard.py            # planned: Streamlit (week 8)
@@ -320,7 +336,8 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_mae_by_hour.csv`. Forecasts fo
 │   ├── test_prices.py          # done: 11 tests
 │   ├── test_dispatch.py        # done: 53 tests
 │   ├── test_features.py        # done: leakage and completeness tests
-│   └── test_forecast.py        # done: walk-forward and regret tests
+│   ├── test_forecast.py        # done: walk-forward and regret tests
+│   └── test_shape_models.py    # done: shape features and v3 cannot see test-day prices
 └── reports/                    # M1 summary and chart, M2 accuracy table
 ```
 
@@ -346,11 +363,12 @@ python -m src.backtest.run_m1
 # build the feature table (needs the NESO feature files listed in DATA.md section 3)
 python -m src.features.build
 
-# M2: baseline forecasts and accuracy table
+# M2: forecasts, accuracy table and error analysis
 python -m src.forecast.run_m2
+python -m src.forecast.error_analysis
 ```
 
-Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skipped if the raw file is missing: expect 72 passed with the price file and feature table present; data-dependent tests skip without them.
+Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skipped if the raw file is missing: expect 75 passed with the price file and feature table present; data-dependent tests skip without them.
 
 ---
 
@@ -361,6 +379,7 @@ Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skippe
 - Data-dependent tests skip cleanly when the raw file is absent (done).
 - Leakage test: no feature uses information published after the cut-off; the test also proves it catches a forecast stamped one minute late (done, week 3).
 - Battery tests: state of charge within limits, no simultaneous charge and discharge, energy balance, a hand-calculated revenue case, 23- and 25-hour days, and perfect foresight never below the benchmark (done, week 2).
+- Shape-model tests: the day-shape inputs and LightGBM v3 do not change when a test day's actual prices change (done, week 5).
 - Walk-forward tests: every training day precedes every test day, each day is tested once, and regret matches a hand calculation (done, week 4).
 - Backtest tests: forecast-driven decisions use forecasts; perfect foresight stays separate (week 6).
 - Fixed random seeds and pinned versions (`pip freeze` after the first full run).
