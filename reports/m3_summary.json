@@ -1,0 +1,72 @@
+{
+  "test_days": 542,
+  "first_day": "2024-05-31",
+  "last_day": "2026-03-29",
+  "headline_model": "lightgbm_v3",
+  "strategies": {
+    "perfect_foresight": {
+      "mean_gbp_per_mw_day": 37.71252599016066,
+      "median_gbp_per_mw_day": 28.02936752429075,
+      "total_gbp_per_mw": 20440.189086667076,
+      "worst_day_gbp_per_mw": 0.0,
+      "loss_days": 0,
+      "value_captured": 1.0
+    },
+    "benchmark": {
+      "mean_gbp_per_mw_day": 22.18503845682858,
+      "median_gbp_per_mw_day": 15.000958088617896,
+      "total_gbp_per_mw": 12024.29084360109,
+      "worst_day_gbp_per_mw": -25.047658381573314,
+      "loss_days": 58,
+      "value_captured": 0.0
+    },
+    "naive_24h": {
+      "mean_gbp_per_mw_day": 27.424771932092032,
+      "median_gbp_per_mw_day": 18.551675822193666,
+      "total_gbp_per_mw": 14864.226387193881,
+      "worst_day_gbp_per_mw": -47.15807836428202,
+      "loss_days": 38,
+      "value_captured": 0.3374488927468517
+    },
+    "naive_168h": {
+      "mean_gbp_per_mw_day": 27.61759269079984,
+      "median_gbp_per_mw_day": 18.122370446170542,
+      "total_gbp_per_mw": 14968.735238413512,
+      "worst_day_gbp_per_mw": -26.98745053538774,
+      "loss_days": 33,
+      "value_captured": 0.3498669197002714
+    },
+    "ridge": {
+      "mean_gbp_per_mw_day": 33.46889074927961,
+      "median_gbp_per_mw_day": 23.25971754823196,
+      "total_gbp_per_mw": 18140.13878610955,
+      "worst_day_gbp_per_mw": -10.621349075717042,
+      "loss_days": 7,
+      "value_captured": 0.7267017454194411
+    },
+    "lightgbm": {
+      "mean_gbp_per_mw_day": 33.348967429694206,
+      "median_gbp_per_mw_day": 23.819181198946275,
+      "total_gbp_per_mw": 18075.14034689426,
+      "worst_day_gbp_per_mw": -14.195061437821579,
+      "loss_days": 8,
+      "value_captured": 0.7189784534620027
+    },
+    "lightgbm_v2": {
+      "mean_gbp_per_mw_day": 33.91068603649589,
+      "median_gbp_per_mw_day": 24.565638904300265,
+      "total_gbp_per_mw": 18379.59183178077,
+      "worst_day_gbp_per_mw": -6.970409470629063,
+      "loss_days": 5,
+      "value_captured": 0.7551542098807967
+    },
+    "lightgbm_v3": {
+      "mean_gbp_per_mw_day": 33.84064391450647,
+      "median_gbp_per_mw_day": 24.06127558987189,
+      "total_gbp_per_mw": 18341.629001662506,
+      "worst_day_gbp_per_mw": -6.871489181863747,
+      "loss_days": 4,
+      "value_captured": 0.7506433627885636
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "headline_model": "lightgbm_v3",
+  "spike_threshold_gbp_mwh": 150.0,
+  "breakdown": {
+    "extreme_days": {
+      "days": 93,
+      "mean_gbp_per_mw_day": {
+        "perfect_foresight": 75.30175890950095,
+        "benchmark": 50.135469891113196,
+        "naive_24h": 61.44963420187827,
+        "naive_168h": 62.6502953016076,
+        "ridge": 70.83745604721366,
+        "lightgbm": 71.14896818464125,
+        "lightgbm_v2": 71.33992763474643,
+        "lightgbm_v3": 71.12961238959846
+      },
+      "value_captured": {
+        "naive_24h": 0.44957618910354163,
+        "naive_168h": 0.4972852930899128,
+        "ridge": 0.8226078203653533,
+        "lightgbm": 0.8349859718361555,
+        "lightgbm_v2": 0.8425738784188723,
+        "lightgbm_v3": 0.8342168558560978
+      },
+      "share_of_headline_shortfall": 0.18489326520764568
+    },
+    "ordinary_days": {
+      "days": 449,
+      "mean_gbp_per_mw_day": {
+        "perfect_foresight": 29.926782868782833,
+        "benchmark": 16.395750876898795,
+        "naive_24h": 20.377306027659696,
+        "naive_168h": 20.361375891679298,
+        "ridge": 25.728853839017102,
+        "lightgbm": 25.519568609627225,
+        "lightgbm_v2": 26.158081429285858,
+        "lightgbm_v3": 26.11709365129142
+      },
+      "value_captured": {
+        "naive_24h": 0.29425362035571645,
+        "naive_168h": 0.29307631651148996,
+        "ridge": 0.6897554427272314,
+        "lightgbm": 0.674288386739528,
+        "lightgbm_v2": 0.7214771614051717,
+        "lightgbm_v3": 0.7184479927490764
+      },
+      "share_of_headline_shortfall": 0.8151067347923543
+    }
+  },
+  "bootstrap": {
+    "method": "block bootstrap, 7-day blocks, 2000 draws, 5th-95th percentile",
+    "value_captured_naive_24h": [
+      0.20970034756989936,
+      0.4436694882097362
+    ],
+    "value_captured_naive_168h": [
+      0.25385295719854767,
+      0.4427271932342468
+    ],
+    "value_captured_ridge": [
+      0.6783997653622328,
+      0.7685436341784141
+    ],
+    "value_captured_lightgbm": [
+      0.6722962966344674,
+      0.7599168086382145
+    ],
+    "value_captured_lightgbm_v2": [
+      0.7151644111748906,
+      0.7905531587190175
+    ],
+    "value_captured_lightgbm_v3": [
+      0.7093906434354986,
+      0.7867000541851574
+    ],
+    "gbp_per_mw_day_lightgbm_v3_minus_ridge": [
+      -0.08070177249888313,
+      0.8174003689118499
+    ],
+    "gbp_per_mw_day_lightgbm_v2_minus_lightgbm_v3": [
+      -0.24468534907818257,
+      0.39525838081290093
+    ],
+    "gbp_per_mw_day_ridge_minus_naive_24h": [
+      4.947284241900924,
+      7.41395128817519
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # Value of a Forecast: GB Day-Ahead Power Price Forecasting and Battery Dispatch
 
-> **Status:** Weeks 1-5 of 9 complete (updated 6 Dec 2026). **M1** (battery ceiling and benchmark) and **M2** (forecast accuracy for six forecasts, with error analysis) are done. The headline forecast, chosen by a rule fixed in advance, is **LightGBM v3**. Week 6 turns the forecasts into battery revenue (**M3**). Everything marked `[TBD]` is filled in only from reproducible runs.
+> **Status:** Weeks 1-6 of 9 complete (updated 6 Dec 2026). **M1** (ceiling and benchmark), **M2** (forecast accuracy) and **M3** (battery revenue and value captured) are done. **Headline: the forecast-driven battery (LightGBM v3) earns £33.84/MW/day against £22.19 for the fixed-hour benchmark, capturing 75% (5-95% range 71-79%) of the gap to perfect foresight**, over 542 test days. Everything marked `[TBD]` is filled in only from reproducible runs.
 
 A reproducible research project that asks one practical trading question:
 
@@ -27,8 +27,8 @@ The project forecasts GB day-ahead prices, turns the forecasts into a battery ch
 | **Information cut-off** | 09:50 UK time on the day before delivery (N2EX gate closure). No feature uses anything published later; checked by an automated test. |
 | **Benchmarks** | Fixed-hour schedule (charge 04:00, discharge 18:00 local time, every day), forecast-driven schedule, perfect foresight |
 | **Final outputs** | Reproducible backtest, written report, Streamlit dashboard |
+| **Headline result (M3)** | Forecast-driven battery £33.84/MW/day vs benchmark £22.19 and perfect foresight £37.71: **75% of the gap captured** (5-95% range 71-79%), 542 test days (31 May 2024 to 29 Mar 2026) |
 | **M1 result (ceiling)** | Perfect foresight £38.00/MW/day vs fixed-hour benchmark £22.36/MW/day, so a forecast can capture at most about £15.6/MW/day above the benchmark |
-| **Headline result** | `[TBD: value captured vs perfect foresight, with range and caveats]` |
 
 ---
 
@@ -101,14 +101,14 @@ Build order: **a thin end-to-end slice first** (prices, then battery, then forec
 | Walk-forward splitter, naive and ridge baselines, scoring incl. hour-pick regret; 72 tests in total | Done (week 4) |
 | LightGBM v1, v2 (day-shape inputs) and v3 (shape target); error analysis; feature importance; 75 tests in total | Done (week 5) |
 | **M2:** accuracy table for six forecasts, headline model frozen | Done (section 8.2) |
+| **M3:** forecast-driven battery backtest, value captured, extreme-day breakdown, bootstrap ranges, chart; 78 tests in total | Done (week 6, section 8.3) |
 
 ### Still to do
 
 | Item | When |
 |---|---|
-| Forecast-driven battery backtest and value captured (**M3**), on the 542 test days | Week 6 |
-| Re-run benchmark and perfect foresight on the 542 test days so all strategies share one set of days | Week 6 |
-| Clean-clone re-run of M1, the feature build and M2 | Before week 6 closes |
+| Scenario comparison | Week 7 |
+| Clean-clone re-run of M1, the feature build, M2 and M3 | Before week 7 closes |
 | Fill the author section (section 15) | Any time; the repository is public |
 
 ---
@@ -256,7 +256,32 @@ Walk-forward validation: 20 folds, **542 test days (31 May 2024 to 29 Mar 2026)*
 Outputs: `reports/m2_baselines.json`, `reports/m2_error_analysis.csv`, `reports/m2_lgbm_importance.csv`, `reports/m2_mae_by_hour.csv`. Forecasts for week 6: `data/cache/m2_predictions.parquet` (git-ignored). Reproduce with `python -m src.forecast.run_m2` then `python -m src.forecast.error_analysis`.
 
 ### 8.3 Dispatch value and value captured (M3)
-`[TBD]`
+
+542 test days (31 May 2024 to 29 Mar 2026), 20 MW / 20 MWh battery, net of the £5/MWh degradation cost. Each forecast's prices go into the same optimiser; every schedule is paid at **actual** prices. Benchmark and perfect foresight are re-run on the same days, so they differ from the M1 figures (which cover 1,416 days).
+
+![Battery revenue by schedule](reports/m3_ladder.png)
+
+| Schedule | Mean £/MW/day | Median | Worst day | Loss days | Value captured | 5-95% range |
+|---|---|---|---|---|---|---|
+| Benchmark (04:00 / 18:00) | 22.19 | 15.00 | -25.05 | 58 | 0% | - |
+| Naive 24h | 27.43 | 18.55 | -47.16 | 38 | 34% | 21-44% |
+| Naive 168h | 27.62 | 18.12 | -26.99 | 33 | 35% | 25-44% |
+| Ridge | 33.47 | 23.26 | -10.62 | 7 | 73% | 68-77% |
+| LightGBM v1 | 33.35 | 23.82 | -14.20 | 8 | 72% | 67-76% |
+| LightGBM v2 | 33.91 | 24.57 | -6.97 | 5 | 76% | 72-79% |
+| **LightGBM v3 (headline)** | **33.84** | **24.06** | **-6.87** | **4** | **75%** | **71-79%** |
+| Perfect foresight | 37.71 | 28.03 | 0.00 | 0 | 100% | - |
+
+Value captured = (schedule - benchmark) / (perfect foresight - benchmark), computed on period totals. Ranges: block bootstrap with 7-day blocks, 2,000 draws.
+
+**Findings**
+1. **A forecast is worth about £11.65/MW/day over the fixed-hour rule** (+53%), and cuts losing days from 58 to 4.
+2. **Using fundamentals is what pays; model sophistication barely does.** Ridge beats copying yesterday by £4.95-7.41/MW/day (5-95% range, clearly above zero). LightGBM v3 beats ridge by -£0.08 to +£0.82: the range includes zero, so the gain is not established. v2 and v3 are tied (range -£0.25 to +£0.40).
+3. **Better accuracy did not mean more money.** LightGBM cut the typical price error by about 30% against ridge (section 8.2) but added at most about 3 points of value captured. The battery needs the hours ranked correctly, not prices predicted precisely.
+4. **The remaining gap is mostly on ordinary days, not extreme ones.** This contradicts the expectation stated after the M2 error analysis. On the 93 days with a spike (£150 and above) or a negative-price hour, v3 captures 83% of the gap; on the 449 ordinary days, 72%. Ordinary days account for 82% of v3's shortfall to perfect foresight. A likely reason: on extreme days the best hours stand out, so a forecast that under-calls the size of a spike still picks the right hour; on flat days, small errors reorder the hours.
+5. **The headline rule did its job.** v2 earned £0.07/MW/day more than v3, well within noise. v3 remains the headline because the rule was fixed before the results were seen.
+
+Outputs: `reports/m3_summary.json`, `reports/m3_monthly.csv`, `reports/m3_analysis.json`, `reports/m3_ladder.png`. Daily results: `data/cache/m3_daily.parquet` (git-ignored). Reproduce with `python -m src.backtest.run_m3` then `python -m src.backtest.m3_analysis`.
 
 ### 8.4 Scenario comparison
 `[TBD]`
@@ -267,6 +292,8 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_error_analysis.csv`, `reports/
 ### 8.6 What did not work
 
 - **First benchmark was too weak.** The original fixed-hour benchmark (charge 02:00, discharge 16:00) earned only **£4.50/MW/day** over the same window. That is a benchmark that barely trades at useful times, and it would have made any forecast look better than it is: the gap to perfect foresight was £33.5, against about £15.6 for the revised benchmark. The hours were revised to 04:00 and 18:00 after this result was seen, so the final choice was made once with knowledge of the first outcome. They were not searched or optimised.
+- **Single-hour regret was an imperfect guide to battery value.** v3 had lower combined regret than v2 but earned slightly less (a tie within noise). The battery charges over about two hours (it draws about 17.4 MWh at up to 20 MW), so the cheapest *pair* of hours matters, not only the cheapest single hour.
+- **LightGBM v4 was designed but deliberately not run.** It would train like v3 with each training day's three cheapest and three dearest hours weighted three times, plus a two-hour "cheapest pair" regret score. It was conceived after the M3 battery results on the test days were seen, so running it on the same days would amount to choosing a model with hindsight. It is left for evaluation on a fresh period of data (section 9).
 - **Block fragmentation with a 50% end-of-day state of charge.** An early battery setting allowed the optimiser to split charging and discharging into several blocks per day. Setting the start and end state of charge to 10% fixed it, and the change is covered by tests.
 
 ---
@@ -282,6 +309,9 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_error_analysis.csv`, `reports/
 - Archived forecasts may be more accurate than what was available in real time.
 - Forecasts under-call price spikes and negative prices, the hours worth most to a battery (section 8.2).
 - LightGBM v2 and v3 were designed after earlier test results were seen; all variants are reported.
+- Differences between ridge and the LightGBM variants in battery value are within bootstrap noise (section 8.3).
+- The benchmark is a single fixed-hour rule; a stronger rule-based schedule would narrow the value a forecast adds.
+- **Not yet tested on fresh data.** All models were scored on the same 542 days. LightGBM v4 (section 8.6) and any further variant should be evaluated on a later period that no model has seen, once leak-safe wind forecasts are available for it.
 - No raw weather or gas price features in version 1. Lagged prices carry the gas-driven price level.
 - The forecasting period ends on 29 Mar 2026: after that, NESO's transmission wind forecasts are stamped on the delivery day and cannot be used. About 30% of earlier days are also dropped for late wind forecasts, so results cover 907 days, not the full price history.
 - Some forecasts are issued only minutes before the 09:50 cut-off, which a real trader might not act on in time. A safety buffer is a planned sensitivity.
@@ -316,7 +346,9 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_error_analysis.csv`, `reports/
 │   │   └── benchmark.py        # done: fixed-hour schedule
 │   ├── backtest/
 │   │   ├── backtest.py         # done: run_backtest and summary statistics
-│   │   └── run_m1.py           # done: M1 entry point
+│   │   ├── run_m1.py           # done: M1 entry point
+│   │   ├── run_m3.py           # done: forecast-driven battery, value captured
+│   │   └── m3_analysis.py      # done: extreme-day breakdown, bootstrap, chart
 │   ├── features/
 │   │   ├── basic.py            # done: calendar and lagged prices
 │   │   └── build.py            # done: feature table and leakage check
@@ -337,7 +369,8 @@ Outputs: `reports/m2_baselines.json`, `reports/m2_error_analysis.csv`, `reports/
 │   ├── test_dispatch.py        # done: 53 tests
 │   ├── test_features.py        # done: leakage and completeness tests
 │   ├── test_forecast.py        # done: walk-forward and regret tests
-│   └── test_shape_models.py    # done: shape features and v3 cannot see test-day prices
+│   ├── test_shape_models.py    # done: shape features and v3 cannot see test-day prices
+│   └── test_m3.py              # done: perfect forecast = perfect foresight, value-captured maths
 └── reports/                    # M1 summary and chart, M2 accuracy table
 ```
 
@@ -366,9 +399,13 @@ python -m src.features.build
 # M2: forecasts, accuracy table and error analysis
 python -m src.forecast.run_m2
 python -m src.forecast.error_analysis
+
+# M3: battery revenue for every forecast, analysis and chart
+python -m src.backtest.run_m3
+python -m src.backtest.m3_analysis
 ```
 
-Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skipped if the raw file is missing: expect 75 passed with the price file and feature table present; data-dependent tests skip without them.
+Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skipped if the raw file is missing: expect 78 passed with the price file and feature table present; data-dependent tests skip without them.
 
 ---
 
@@ -381,6 +418,7 @@ Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skippe
 - Battery tests: state of charge within limits, no simultaneous charge and discharge, energy balance, a hand-calculated revenue case, 23- and 25-hour days, and perfect foresight never below the benchmark (done, week 2).
 - Shape-model tests: the day-shape inputs and LightGBM v3 do not change when a test day's actual prices change (done, week 5).
 - Walk-forward tests: every training day precedes every test day, each day is tested once, and regret matches a hand calculation (done, week 4).
+- M3 tests: a forecast equal to actual prices earns exactly perfect foresight, no schedule beats perfect foresight, and value captured is 0% and 100% at the end points (done, week 6).
 - Backtest tests: forecast-driven decisions use forecasts; perfect foresight stays separate (week 6).
 - Fixed random seeds and pinned versions (`pip freeze` after the first full run).
 - Note: two price tests assert on the last date of the current CSV (2026-11-17). They will need updating when the file is refreshed.
