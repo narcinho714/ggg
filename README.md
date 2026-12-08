@@ -1,6 +1,6 @@
 # Value of a Forecast: GB Day-Ahead Power Price Forecasting and Battery Dispatch
 
-> **Status:** Weeks 1-6 of 9 complete (updated 6 Dec 2026). **M1** (ceiling and benchmark), **M2** (forecast accuracy) and **M3** (battery revenue and value captured) are done. **Headline: the forecast-driven battery (LightGBM v3) earns £33.84/MW/day against £22.19 for the fixed-hour benchmark, capturing 75% (5-95% range 71-79%) of the gap to perfect foresight**, over 542 test days. Everything marked `[TBD]` is filled in only from reproducible runs.
+> **Status:** Weeks 1-7 of 9 complete (updated 8 Dec 2026). **M1** (ceiling and benchmark), **M2** (forecast accuracy) and **M3** (battery revenue and value captured) are done. **Headline: the forecast-driven battery (LightGBM v3) earns £33.84/MW/day against £22.19 for the fixed-hour benchmark, capturing 75% (5-95% range 71-79%) of the gap to perfect foresight**, over 542 test days. Everything marked `[TBD]` is filled in only from reproducible runs.
 
 A reproducible research project that asks one practical trading question:
 
@@ -101,13 +101,15 @@ Build order: **a thin end-to-end slice first** (prices, then battery, then forec
 | Walk-forward splitter, naive and ridge baselines, scoring incl. hour-pick regret; 72 tests in total | Done (week 4) |
 | LightGBM v1, v2 (day-shape inputs) and v3 (shape target); error analysis; feature importance; 75 tests in total | Done (week 5) |
 | **M2:** accuracy table for six forecasts, headline model frozen | Done (section 8.2) |
-| **M3:** forecast-driven battery backtest, value captured, extreme-day breakdown, bootstrap ranges, chart; 78 tests in total | Done (week 6, section 8.3) |
+| **M3:** forecast-driven battery backtest, value captured, extreme-day breakdown, bootstrap ranges, chart | Done (week 6, section 8.3) |
+| Robustness tests and bearish / central / bullish scenarios; 80 tests in total | Done (week 7, sections 8.4-8.5) |
 
 ### Still to do
 
 | Item | When |
 |---|---|
-| Scenario comparison | Week 7 |
+| Streamlit dashboard | Week 8 |
+| Final write-up and tidy | Week 9 |
 | Clean-clone re-run of M1, the feature build, M2 and M3 | Before week 7 closes |
 | Fill the author section (section 15) | Any time; the repository is public |
 
@@ -284,10 +286,56 @@ Value captured = (schedule - benchmark) / (perfect foresight - benchmark), compu
 Outputs: `reports/m3_summary.json`, `reports/m3_monthly.csv`, `reports/m3_analysis.json`, `reports/m3_ladder.png`. Daily results: `data/cache/m3_daily.parquet` (git-ignored). Reproduce with `python -m src.backtest.run_m3` then `python -m src.backtest.m3_analysis`.
 
 ### 8.4 Scenario comparison
-`[TBD]`
+
+**Illustrative stresses, not predictions.** The headline model is trained on real data in each fold, then forecasts the 542 test days with the wind and demand forecasts shifted (recent prices unchanged). Shifted inputs are capped at the training range; the share capped is shown. Here the battery is optimised and paid on each scenario's forecast prices, so revenue is lower than perfect foresight on actual prices (forecasts are smoother than real prices) and is only comparable across scenarios.
+
+![Scenario price curves](reports/scenario_curves.png)
+
+| | Bearish (wind +15%, demand -3%) | Central | Bullish (wind -15%, demand +3%) |
+|---|---|---|---|
+| Mean price (£/MWh) | 76.82 | 81.21 | 85.71 |
+| Mean daily spread (£/MWh) | **62.60** | 60.39 | 58.42 |
+| Negative-price hours | **181** | 109 | 51 |
+| Battery revenue (£/MW/day) | **34.73** | 32.65 | 30.75 |
+| Inputs capped at training range | 2.7% | 0% | 0.6% |
+
+**Finding: the battery earns more in the windier, cheaper market.** Lower prices come with a wider daily spread and more negative-price hours, and the battery is paid on the spread, not the level: about +£2.08/MW/day (+6%) in the bearish case and -£1.90 (-6%) in the bullish case. The central scenario reproduces the headline forecasts exactly (checked by a test). Because recent prices are left unchanged, these shifts describe a one-day surprise rather than a sustained change in the market, and understate a lasting shift.
+
+Outputs: `reports/scenarios.json`, `reports/scenario_curves.csv`, `reports/scenario_curves.png`. Reproduce with `python -m src.scenarios.market`.
 
 ### 8.5 Robustness
-`[TBD]` The full-history (2021-onward) perfect-foresight mean of £54.02/MW/day is the first sensitivity.
+
+Does the headline (75% of the gap captured, £11.66/MW/day over the benchmark) survive changed assumptions? Same 542 test days, headline forecast (LightGBM v3), all settings fixed before running. Larger batteries get a matching benchmark (2-hour: charge 03:00-04:00, discharge 17:00-18:00; 2 cycles: charge 04:00 and 13:00, discharge 08:00 and 18:00), chosen a priori.
+
+| Test | Setting | Benchmark | Forecast | Perfect | Forecast gain | Value captured |
+|---|---|---|---|---|---|---|
+| Central (M3) | £5/MWh, 20 MW / 20 MWh, 1 cycle | 22.19 | 33.84 | 37.71 | 11.66 | **75.1%** |
+| Stronger benchmark | dispatch on yesterday's prices | 27.42 | 33.84 | 37.71 | 6.42 | **62.4%** |
+| Degradation cost | £0/MWh | 25.87 | 37.53 | 41.40 | 11.66 | 75.1% |
+| Degradation cost | £15/MWh | 14.81 | 26.48 | 30.41 | 11.67 | 74.8% |
+| Battery | 2-hour (20 MW / 40 MWh) | 39.72 | 65.09 | 71.74 | 25.36 | **79.2%** |
+| Battery | 2 cycles per day | 22.90 | 37.61 | 44.43 | 14.71 | **68.3%** |
+
+All figures in £/MW/day.
+
+**Findings**
+1. **A forecast beats a sensible no-model rule, not just fixed hours.** Dispatching on yesterday's prices earns £27.42; the forecast adds £6.42/MW/day on top and captures 62% of the remaining gap.
+2. **The operating-cost assumption does not matter.** From £0 to £15/MWh degradation, the forecast's gain stays at £11.66-11.67 and value captured at 75%: every schedule cycles fully on almost every day, so the cost falls on all of them alike.
+3. **A longer battery more than doubles the forecast's value** (£25.36/MW/day, 79% captured): charging over more hours forgives a slightly wrong hour. **Two cycles a day is harder** (68%): the second cycle relies on the smaller morning and midday swings.
+
+**How value falls as forecasts get worse.** The headline forecast's own errors are scaled up or down (0x is a perfect forecast, 2x is double the error):
+
+![Value captured against forecast error](reports/robustness_error_curve.png)
+
+| Error, multiple of headline | 0x | 0.5x | **1x** | 1.25x | 1.5x | 2x |
+|---|---|---|---|---|---|---|
+| Value captured | 100% | 93.2% | **75.1%** | 42.6% | -9.1% | -72.9% |
+
+Halving the error would add only about £1.05/MW/day, while 25% more error would lose about £5 and 50% more would do worse than the fixed hours: amplified errors invent price spreads, and the battery trades on them. This is a stylised stress of this forecast's errors, not a general rule: copying yesterday has about 1.7 times the headline's typical error yet still captures 34%, because its mistakes are less extreme. **The type of error matters more than its size.**
+
+The full-history (2021 onwards) perfect-foresight mean of £54.02/MW/day (section 5.1) shows that the 2021-22 crisis would have made storage far more valuable; forecasts cannot be tested on that period because the feature sources do not cover it leak-free.
+
+Outputs: `reports/robustness.csv`, `reports/robustness_error_curve.png`. Reproduce with `python -m src.scenarios.robustness`.
 
 ### 8.6 What did not work
 
@@ -316,7 +364,7 @@ Outputs: `reports/m3_summary.json`, `reports/m3_monthly.csv`, `reports/m3_analys
 - The forecasting period ends on 29 Mar 2026: after that, NESO's transmission wind forecasts are stamped on the delivery day and cannot be used. About 30% of earlier days are also dropped for late wind forecasts, so results cover 907 days, not the full price history.
 - Some forecasts are issued only minutes before the 09:50 cut-off, which a real trader might not act on in time. A safety buffer is a planned sensitivity.
 - Where a forecast's time zone was undocumented, the reading that can only drop days (never admit a late forecast) was used.
-- Scenario assumptions are simplified stresses.
+- Scenario assumptions are simplified stresses: illustrative input shifts with recent prices held fixed, so they describe a one-day surprise rather than a sustained market change.
 - Results depend on the period, source and asset parameters.
 - A good forecast is not proof of a durable trading edge.
 
@@ -360,7 +408,9 @@ Outputs: `reports/m3_summary.json`, `reports/m3_monthly.csv`, `reports/m3_analys
 │   │   ├── error_analysis.py   # done: error by regime, season, wind
 │   │   ├── evaluate.py         # done: MAE, RMSE, bias, hit rate, regret
 │   │   └── run_m2.py           # done: M2 entry point and variant log
-│   ├── scenarios/              # planned (week 7)
+│   ├── scenarios/
+│   │   ├── robustness.py       # done: degradation, battery, benchmark, error-scale tests
+│   │   └── market.py           # done: bearish / central / bullish scenarios
 │   └── reporting/              # planned
 ├── app/dashboard.py            # planned: Streamlit (week 8)
 ├── notebooks/                  # exploration only; results come from src/
@@ -370,7 +420,8 @@ Outputs: `reports/m3_summary.json`, `reports/m3_monthly.csv`, `reports/m3_analys
 │   ├── test_features.py        # done: leakage and completeness tests
 │   ├── test_forecast.py        # done: walk-forward and regret tests
 │   ├── test_shape_models.py    # done: shape features and v3 cannot see test-day prices
-│   └── test_m3.py              # done: perfect forecast = perfect foresight, value-captured maths
+│   ├── test_m3.py              # done: perfect forecast = perfect foresight, value-captured maths
+│   └── test_scenarios.py       # done: central scenario = headline forecast, inputs stay in range
 └── reports/                    # M1 summary and chart, M2 accuracy table
 ```
 
@@ -403,9 +454,13 @@ python -m src.forecast.error_analysis
 # M3: battery revenue for every forecast, analysis and chart
 python -m src.backtest.run_m3
 python -m src.backtest.m3_analysis
+
+# Week 7: robustness tests and scenarios
+python -m src.scenarios.robustness
+python -m src.scenarios.market
 ```
 
-Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skipped if the raw file is missing: expect 78 passed with the price file and feature table present; data-dependent tests skip without them.
+Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skipped if the raw file is missing: expect 80 passed with the price file and feature table present; data-dependent tests skip without them.
 
 ---
 
@@ -418,6 +473,7 @@ Add `pip install -e ".[dashboard]"` from week 8. Data-dependent tests are skippe
 - Battery tests: state of charge within limits, no simultaneous charge and discharge, energy balance, a hand-calculated revenue case, 23- and 25-hour days, and perfect foresight never below the benchmark (done, week 2).
 - Shape-model tests: the day-shape inputs and LightGBM v3 do not change when a test day's actual prices change (done, week 5).
 - Walk-forward tests: every training day precedes every test day, each day is tested once, and regret matches a hand calculation (done, week 4).
+- Scenario tests: the central scenario reproduces the headline forecasts exactly, and shifted inputs never leave the training range (done, week 7).
 - M3 tests: a forecast equal to actual prices earns exactly perfect foresight, no schedule beats perfect foresight, and value captured is 0% and 100% at the end points (done, week 6).
 - Backtest tests: forecast-driven decisions use forecasts; perfect foresight stays separate (week 6).
 - Fixed random seeds and pinned versions (`pip freeze` after the first full run).
