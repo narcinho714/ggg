@@ -1,5 +1,6 @@
 import pandas as pd
 
+from src.forecast.evaluate import score
 from src.forecast.splits import load_split_settings, walk_forward_splits
 
 DAYS = pd.date_range("2023-01-02", periods=500).to_series().iloc[::2]  # gappy, like the real data
@@ -23,7 +24,6 @@ def test_training_window_expands():
 def test_config_settings_are_set():
     assert load_split_settings() == (365, 28)
 
-from src.forecast.evaluate import score
 
 def test_regret_matches_hand_calculation():
     idx = pd.date_range("2025-01-01", periods=48, freq="h", tz="UTC")
