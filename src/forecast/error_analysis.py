@@ -51,5 +51,6 @@ if __name__ == "__main__":
     t = run()
     for stat in ("mae", "bias"):
         print(f"\n{stat.upper()} (£/MWh)")
-        print(t.pivot_table(index=["segment", "group", "n_hours"], columns="model", values=stat)[MODELS].round(2))
+        table = t.pivot_table(index=["segment", "group", "n_hours"], columns="model", values=stat)  # NEW
+        print(table[MODELS].round(2))                                                               # NEW       
     print(f"\nWritten: {OUT}")
