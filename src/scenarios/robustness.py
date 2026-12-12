@@ -94,7 +94,8 @@ def run(config_path="config/config.yaml"):
         stressed[col] = preds["actual"] + k * err
         cols.append(col)
     daily = _day_values(stressed, params, cols)
-    for k, col in zip(ERROR_SCALES, cols):
+    for k, col in zip(ERROR_SCALES, cols, strict=True):   # NEW: added strict=True
+
         rows.append(_row("forecast error scale", f"{k:g}x headline error", daily, col))
     rows.append(_row("forecast error scale", "1x headline error", central, HEADLINE))
 
