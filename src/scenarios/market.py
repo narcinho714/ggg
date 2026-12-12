@@ -66,14 +66,16 @@ def scenario_forecasts(table, splits):
         test = table[table["delivery_date"].isin(test_days)]
         x_train = _gbm_inputs(train, SHAPE_FEATURES)
         level_model = LGBMRegressor(**LGBM_PARAMS).fit(x_train, train["price_gbp_mwh"])
-        y_shape = train["price_gbp_mwh"] - train.groupby("delivery_date")["price_gbp_mwh"].transform("mean")
+        day_mean = train.groupby("delivery_date")["price_gbp_mwh"].transform("mean")  # NEW
+        y_shape = train["price_gbp_mwh"] - day_mean                                    # NEW
         shape_model = LGBMRegressor(**LGBM_PARAMS).fit(x_train, y_shape)
 
         for name, s in SCENARIOS.items():
             shifted, share = shift_inputs(test, train, s["wind"], s["demand"])
             x = _gbm_inputs(shifted, SHAPE_FEATURES)
             day = shifted["delivery_date"]
-            level = pd.Series(level_model.predict(x), index=shifted.index).groupby(day).transform("mean")
+            level = pd.Series(level_model.predict(x), index=shifted.index)  # NEW
+            level = level.groupby(day).transform("mean")                    # NEW
             shape = pd.Series(shape_model.predict(x), index=shifted.index)
             shape -= shape.groupby(day).transform("mean")
             out[name].append(level + shape)
