@@ -23,7 +23,8 @@ def table():
               "tx_wind_fc_mw", "tx_wind_capacity_mw"]:
         t[c] = rng.normal(size=len(t))
     t["is_weekend"], t["is_bank_holiday"] = t["day_of_week"] >= 5, False
-    t["price_gbp_mwh"] = 60 + 10 * t["price_lag_24h"] - 5 * t["wind_fc_mw"] + rng.normal(size=len(t))
+    noise = rng.normal(size=len(t))                                                  # NEW
+    t["price_gbp_mwh"] = 60 + 10 * t["price_lag_24h"] - 5 * t["wind_fc_mw"] + noise  # NEW
     return t
 
 
