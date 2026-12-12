@@ -69,7 +69,8 @@ def lgbm_shape_walk_forward(table, splits, level_forecast, params=None, extra=()
     for train_days, test_days in splits:
         train = table[table["delivery_date"].isin(train_days)]
         test = table[table["delivery_date"].isin(test_days)]
-        y = train["price_gbp_mwh"] - train.groupby("delivery_date")["price_gbp_mwh"].transform("mean")
+        day_mean = train.groupby("delivery_date")["price_gbp_mwh"].transform("mean")  # NEW
+        y = train["price_gbp_mwh"] - day_mean                                          # NEW
         x_train = _gbm_inputs(train, extra)
         model = LGBMRegressor(importance_type="gain", **params).fit(x_train, y)
 
