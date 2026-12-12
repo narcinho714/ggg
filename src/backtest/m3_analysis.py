@@ -106,7 +106,8 @@ def run():
 if __name__ == "__main__":
     r = run()
     for label, b in r["breakdown"].items():
-        print(f"\n{label}: {b['days']} days, {b['share_of_headline_shortfall']:.0%} of the headline's shortfall")
+        share = b["share_of_headline_shortfall"]
+        print(f"\n{label}: {b['days']} days, {share:.0%} of the headline's shortfall")
         print("  value captured:", {k: round(v, 3) for k, v in b["value_captured"].items()})
     print("\n5-95% ranges:")
     for k, v in r["bootstrap"].items():
