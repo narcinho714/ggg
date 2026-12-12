@@ -68,8 +68,8 @@ def run(config_path="config/config.yaml"):
     params = load_battery_params(config_path)
     preds = pd.read_parquet(PRED_PATH).sort_index()
     central = pd.read_parquet(DAILY_PATH)
-    rows = [_row("central (M3)", f"£{params.degradation_cost_gbp_per_mwh:g}/MWh, 20 MW / 20 MWh, 1 cycle",
-                 central, HEADLINE)]
+    label = f"£{params.degradation_cost_gbp_per_mwh:g}/MWh, 20 MW / 20 MWh, 1 cycle"  # NEW
+    rows = [_row("central (M3)", label, central, HEADLINE)]                           # NEW
 
     # 1. Stronger benchmark: dispatch on yesterday's prices (the naive_24h schedule).
     rows.append(_row("stronger benchmark", "optimise on yesterday's prices", central, HEADLINE,
