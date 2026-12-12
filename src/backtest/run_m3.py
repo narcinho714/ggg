@@ -96,7 +96,8 @@ def run(config_path="config/config.yaml"):
 
 if __name__ == "__main__":
     s = run()
-    print(f"{s['test_days']} test days, {s['first_day']} to {s['last_day']}; headline: {s['headline_model']}")
+    print(f"{s['test_days']} test days, {s['first_day']} to {s['last_day']}; "   # NEW
+          f"headline: {s['headline_model']}")                                     # NEW
     order = ["benchmark", *FORECASTS, "perfect_foresight"]
     table = pd.DataFrame(s["strategies"])[order].T
     print(table.round(3).to_string())
