@@ -12,7 +12,6 @@ skipped on clock-change days, so the same pattern is valid on 23-, 24- and
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 
 from src.dispatch.battery import BatteryParams, Schedule, soc_path
 

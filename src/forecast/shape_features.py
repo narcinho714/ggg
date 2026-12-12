@@ -5,8 +5,6 @@ Tomorrow's wind and solar profile comes from forecasts issued before the cut-off
 """
 from __future__ import annotations
 
-import pandas as pd
-
 SHAPE_FEATURES = [
     "prev_day_max", "prev_day_min", "lag24_pos_in_prev_day", "lag24_rank",
     "lag168_rank", "wind_day_mean", "wind_day_min", "wind_day_max",
